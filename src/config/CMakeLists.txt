@@ -1,0 +1,24 @@
+target_sources(
+  cachecx
+  PRIVATE buttonlistview.cpp
+          cacheutils.cpp
+          clickablelabel.cpp
+          colorpickereditmode.cpp
+          colorpickereditor.cpp
+          configerrordetails.cpp
+          configresolver.cpp
+          configwindow.cpp
+          extendedslider.cpp
+          filenameeditor.cpp
+          generalconf.cpp
+          minimalgeneralconf.cpp
+          minimalgeneralconf.h
+          minimalshortcuts.cpp
+          minimalshortcuts.h
+          setshortcutwidget.cpp
+          shortcutswidget.cpp
+          strftimechooserwidget.cpp
+          styleoverride.cpp
+          uicoloreditor.cpp
+          visualseditor.cpp
+)
