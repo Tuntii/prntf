@@ -7,6 +7,7 @@ target_sources(
           systemnotification.h
           valuehandler.h
           strfparse.h
+          filemanifest.h
 )
 
 target_sources(
@@ -26,6 +27,7 @@ target_sources(
           history.cpp
           strfparse.cpp
           logfile.cpp
+          filemanifest.cpp
 )
 
 IF (UNIX AND NOT APPLE)

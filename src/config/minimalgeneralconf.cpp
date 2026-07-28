@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2024 Flameshot Contributors
 
 #include "minimalgeneralconf.h"
+#include "src/core/flameshotdaemon.h"
 #include "src/utils/confighandler.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -96,7 +97,28 @@ MinimalGeneralConf::MinimalGeneralConf(QWidget* parent)
     
     layout->addWidget(advancedGroup);
     
+    // Updates Section
+    auto* updatesGroup = new QGroupBox(tr("Updates"), this);
+    auto* updatesLayout = new QVBoxLayout(updatesGroup);
+    updatesLayout->setSpacing(12);
+    
+    auto* checkButton = new QPushButton(tr("Check for Updates"), this);
+    connect(checkButton, &QPushButton::clicked, this, &MinimalGeneralConf::checkForUpdates);
+    updatesLayout->addWidget(checkButton);
+    
+    layout->addWidget(updatesGroup);
+    
     layout->addStretch();
+}
+
+void MinimalGeneralConf::checkForUpdates()
+{
+#if !defined(DISABLE_UPDATE_CHECKER)
+    // Trigger update check
+    if (FlameshotDaemon::instance()) {
+        FlameshotDaemon::instance()->getLatestAvailableVersion();
+    }
+#endif
 }
 
 void MinimalGeneralConf::changeSavePath()

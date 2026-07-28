@@ -13,14 +13,24 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <utility>
+#include <QProcess>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QFile>
+#include <QDir>
+#include <QCoreApplication>
 
 UpdateNotificationWidget::UpdateNotificationWidget(
   QWidget* parent,
   const QString& appLatestVersion,
-  QString appLatestUrl)
+  QString appLatestUrl,
+  QString appInstallerUrl,
+  QJsonArray fileList)
   : QWidget(parent)
   , m_appLatestVersion(appLatestVersion)
   , m_appLatestUrl(std::move(appLatestUrl))
+  , m_appInstallerUrl(std::move(appInstallerUrl))
+  , m_fileList(std::move(fileList))
   , m_layout(nullptr)
 {
     setMinimumSize(400, 100);
@@ -67,7 +77,7 @@ void UpdateNotificationWidget::setAppLatestVersion(const QString& latestVersion)
 {
     m_appLatestVersion = latestVersion;
     QString newVersion =
-      tr("New Flameshot version %1 is available").arg(latestVersion);
+      tr("New Prntf version %1 is available").arg(latestVersion);
     m_notification->setText(newVersion);
 }
 
@@ -84,12 +94,44 @@ void UpdateNotificationWidget::ignoreButton()
 
 void UpdateNotificationWidget::updateButton()
 {
-    QDesktopServices::openUrl(m_appLatestUrl);
-    hide();
-    if (parentWidget()) {
-        parentWidget()->close();
+    if (!m_fileList.isEmpty()) {
+        // Write file list to temp JSON file
+        QString tempDir = QDir::tempPath();
+        QString filesJsonPath = tempDir + "/update_files.json";
+        
+        QFile file(filesJsonPath);
+        if (file.open(QIODevice::WriteOnly)) {
+            QJsonDocument doc(m_fileList);
+            file.write(doc.toJson());
+            file.close();
+            
+            // Launch autoupdater.exe with file list
+            QString program = QCoreApplication::applicationDirPath() + "/autoupdater.exe";
+            QStringList arguments;
+            arguments << "--pid" << QString::number(QCoreApplication::applicationPid());
+            arguments << "--files" << filesJsonPath;
+            arguments << "--dir" << QCoreApplication::applicationDirPath();
+            arguments << "--app" << "prntf.exe";
+
+            if (QProcess::startDetached(program, arguments)) {
+                qApp->quit();
+            } else {
+                // Fallback or error handling
+                QDesktopServices::openUrl(m_appLatestUrl);
+                hide();
+            }
+        } else {
+            QDesktopServices::openUrl(m_appLatestUrl);
+            hide();
+        }
+    } else {
+        QDesktopServices::openUrl(m_appLatestUrl);
+        hide();
     }
 }
+
+// Unused methods removed
+
 
 void UpdateNotificationWidget::initInternalPanel()
 {

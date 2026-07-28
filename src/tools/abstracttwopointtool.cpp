@@ -119,7 +119,9 @@ void AbstractTwoPointTool::onSizeChanged(int size)
 void AbstractTwoPointTool::paintMousePreview(QPainter& painter,
                                              const CaptureContext& context)
 {
-    painter.setPen(QPen(context.color, context.toolSize));
+    QPen pen(context.color, context.toolSize);
+    pen.setCapStyle(Qt::RoundCap);
+    painter.setPen(pen);
     painter.drawLine(context.mousePos, context.mousePos);
 }
 

@@ -56,7 +56,9 @@ void MarkerTool::process(QPainter& painter, const QPixmap& pixmap)
     auto pen = painter.pen();
     painter.setCompositionMode(QPainter::CompositionMode_Multiply);
     painter.setOpacity(0.35);
-    painter.setPen(QPen(color(), size()));
+    QPen markerPen(color(), size());
+    markerPen.setCapStyle(Qt::RoundCap);
+    painter.setPen(markerPen);
     painter.drawLine(points().first, points().second);
     painter.setPen(pen);
     painter.setOpacity(opacity);
@@ -71,7 +73,9 @@ void MarkerTool::paintMousePreview(QPainter& painter,
     auto pen = painter.pen();
     painter.setCompositionMode(QPainter::CompositionMode_Multiply);
     painter.setOpacity(0.35);
-    painter.setPen(QPen(context.color, PADDING_VALUE + context.toolSize));
+    QPen markerPen(context.color, PADDING_VALUE + context.toolSize);
+    markerPen.setCapStyle(Qt::RoundCap);
+    painter.setPen(markerPen);
     painter.drawLine(context.mousePos, context.mousePos);
     painter.setPen(pen);
     painter.setOpacity(opacity);

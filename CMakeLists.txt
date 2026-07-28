@@ -1,16 +1,16 @@
 cmake_minimum_required(VERSION 3.13)
 # cmake_policy(SET CMP0076 OLD)
 
-set(FLAMESHOT_VERSION 13.3.0)
+set(FLAMESHOT_VERSION 13.5.1)
 
 # cache.cx
-set(GIT_API_URL "https://api.github.com/repos/flameshot-org/flameshot/releases/latest")
+set(UPDATE_API_URL "https://cdn.prn.tf/api/updates")
 
 project(
-        cachecx
+        prntf
         VERSION ${FLAMESHOT_VERSION}
         LANGUAGES CXX)
-set(PROJECT_NAME_CAPITALIZED "CacheCX")
+set(PROJECT_NAME_CAPITALIZED "Prntf")
 
 include(FetchContent)
 #Must be set before fetching external content!

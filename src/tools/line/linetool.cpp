@@ -42,7 +42,9 @@ CaptureTool* LineTool::copy(QObject* parent)
 void LineTool::process(QPainter& painter, const QPixmap& pixmap)
 {
     Q_UNUSED(pixmap)
-    painter.setPen(QPen(color(), size()));
+    QPen pen(color(), size());
+    pen.setCapStyle(Qt::RoundCap);
+    painter.setPen(pen);
     painter.drawLine(points().first, points().second);
 }
 

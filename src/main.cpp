@@ -90,11 +90,11 @@ void configureTranslation(QTranslator& translator, QTranslator& qtTranslator)
         if (ConfigHandler().uiLanguage() == QStringLiteral("auto")) {
             QLocale l;
             qWarning() << QStringLiteral(
-                            "No Flameshot translation found for %1")
+                            "No Prntf translation found for %1")
                             .arg(l.uiLanguages().join(", "));
         } else {
             qWarning() << QStringLiteral(
-                            "No Flameshot translation found for %1")
+                            "No Prntf translation found for %1")
                             .arg(ConfigHandler().uiLanguage());
         }
     }
@@ -166,8 +166,8 @@ int main(int argc, char* argv[])
     qRegisterMetaType<QList<int>>();
 
     QCoreApplication::setApplicationVersion(APP_VERSION);
-    QCoreApplication::setApplicationName(QStringLiteral("CacheCX"));
-    QCoreApplication::setOrganizationName(QStringLiteral("cache.cx"));
+    QCoreApplication::setApplicationName(QStringLiteral("Prntf"));
+    QCoreApplication::setOrganizationName(QStringLiteral("Prntf"));
 
     // no arguments, just launch Flameshot
     if (argc == 1) {
@@ -177,7 +177,7 @@ int main(int argc, char* argv[])
 
 #ifdef USE_KDSINGLEAPPLICATION
         auto kdsa =
-          KDSingleApplication(QStringLiteral("cx.cache.CacheCX"));
+          KDSingleApplication(QStringLiteral("cx.prntf.Prntf"));
 
         if (!kdsa.isPrimaryInstance()) {
             return 0; // Quit
@@ -211,7 +211,7 @@ int main(int argc, char* argv[])
     // Add description
     parser.setDescription(
       QObject::tr("Powerful yet simple to use screenshot software."));
-    parser.setGeneralErrorMessage(QObject::tr("See") + " flameshot --help.");
+    parser.setGeneralErrorMessage(QObject::tr("See") + " prntf --help.");
     // Arguments
     CommandArgument fullArgument(
       QStringLiteral("full"),
@@ -222,7 +222,7 @@ int main(int argc, char* argv[])
       QStringLiteral("gui"),
       QObject::tr("Start a manual capture in GUI mode."));
     CommandArgument configArgument(QStringLiteral("config"),
-                                   QObject::tr("Configure") + " flameshot.");
+                                   QObject::tr("Configure") + " prntf.");
     CommandArgument screenArgument(
       QStringLiteral("screen"),
       QObject::tr("Capture a screenshot of the specified monitor."));

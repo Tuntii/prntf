@@ -28,7 +28,8 @@ target_sources(
     cachecx-cli
     PRIVATE
     windows-cli.cpp)
-set_target_properties(cachecx-cli PROPERTIES OUTPUT_NAME "cachecx-cli")
+set_target_properties(cachecx-cli PROPERTIES OUTPUT_NAME "prntf-cli")
+set_target_properties(cachecx PROPERTIES OUTPUT_NAME "prntf")
 target_link_options(cachecx-cli PRIVATE /SUBSYSTEM:CONSOLE)
 set_property(TARGET cachecx PROPERTY WIN32_EXECUTABLE true)
 
@@ -234,7 +235,7 @@ endif ()
 target_compile_definitions(cachecx PRIVATE APP_PREFIX="${CMAKE_INSTALL_PREFIX}")
 target_compile_definitions(cachecx PRIVATE APP_VERSION="v${PROJECT_VERSION}")
 #target_compile_definitions(cachecx PRIVATE QAPPLICATION_CLASS=QApplication)
-target_compile_definitions(cachecx PRIVATE FLAMESHOT_APP_VERSION_URL="${GIT_API_URL}")
+target_compile_definitions(cachecx PRIVATE FLAMESHOT_APP_VERSION_URL="${UPDATE_API_URL}")
 # Enable easier debugging of screenshot capture mode
 if (FLAMESHOT_DEBUG_CAPTURE)
     target_compile_definitions(cachecx PRIVATE FLAMESHOT_DEBUG_CAPTURE)
@@ -328,3 +329,8 @@ endif ()
 if(${Qt6Core_VERSION} VERSION_GREATER_EQUAL 6.7)
     target_compile_definitions(cachecx PRIVATE QT_STATE_DIR_SUPPORTED=1)
 endif()
+
+# Auto-updater
+add_executable(autoupdater WIN32 utils/autoupdater/main.cpp)
+target_link_libraries(autoupdater PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Network)
+install(TARGETS autoupdater DESTINATION ${CMAKE_INSTALL_BINDIR})

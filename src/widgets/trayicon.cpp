@@ -22,7 +22,7 @@ TrayIcon::TrayIcon(QObject* parent)
 {
     initMenu();
 
-    setToolTip(QStringLiteral("CacheCX"));
+    setToolTip(QStringLiteral("Prntf"));
 #if defined(Q_OS_MACOS)
     // Because of the following issues on MacOS "Catalina":
     // https://bugreports.qt.io/browse/QTBUG-86393
@@ -76,7 +76,7 @@ TrayIcon::TrayIcon(QObject* parent)
 
     if (ConfigHandler().showStartupLaunchMessage()) {
         showMessage(
-          "Flameshot",
+          "Prntf",
           QObject::tr(
             "Hello, I'm here! Click icon in the tray to take a screenshot or "
             "click with a right button to see more options."),
@@ -172,13 +172,19 @@ void TrayIcon::initMenu()
     m_menu->addSeparator();
     m_menu->addAction(m_loginAction);
     m_menu->addAction(configAction);
-    m_menu->addSeparator();
-    m_menu->addAction(quitAction);
 
 #if !defined(DISABLE_UPDATE_CHECKER)
-    // Keep update checker reference for compatibility but don't add to menu
-    m_appUpdates = nullptr;
+    // Update available action (hidden by default)
+    m_appUpdates = new QAction(tr("Update Available"), this);
+    m_appUpdates->setVisible(false);
+    connect(m_appUpdates, &QAction::triggered, []() {
+        FlameshotDaemon::instance()->checkForUpdates();
+    });
+    m_menu->addAction(m_appUpdates);
 #endif
+
+    m_menu->addSeparator();
+    m_menu->addAction(quitAction);
 }
 
 void TrayIcon::updateCaptureActionShortcut()
@@ -199,9 +205,6 @@ void TrayIcon::enableCheckUpdatesAction(bool enable)
     if (m_appUpdates != nullptr) {
         m_appUpdates->setVisible(enable);
         m_appUpdates->setEnabled(enable);
-    }
-    if (enable) {
-        FlameshotDaemon::instance()->getLatestAvailableVersion();
     }
 }
 #endif

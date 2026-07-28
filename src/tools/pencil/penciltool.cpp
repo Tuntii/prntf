@@ -38,14 +38,19 @@ CaptureTool* PencilTool::copy(QObject* parent)
 void PencilTool::process(QPainter& painter, const QPixmap& pixmap)
 {
     Q_UNUSED(pixmap)
-    painter.setPen(QPen(m_color, size()));
+    QPen pen(m_color, size());
+    pen.setCapStyle(Qt::RoundCap);
+    pen.setJoinStyle(Qt::RoundJoin);
+    painter.setPen(pen);
     painter.drawPolyline(m_points.data(), m_points.size());
 }
 
 void PencilTool::paintMousePreview(QPainter& painter,
                                    const CaptureContext& context)
 {
-    painter.setPen(QPen(context.color, context.toolSize + 2));
+    QPen pen(context.color, context.toolSize + 2);
+    pen.setCapStyle(Qt::RoundCap);
+    painter.setPen(pen);
     painter.drawLine(context.mousePos, context.mousePos);
 }
 

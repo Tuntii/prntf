@@ -638,6 +638,7 @@ void CaptureWidget::paintEvent(QPaintEvent* paintEvent)
 {
     Q_UNUSED(paintEvent)
     QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
     GeneralConf::xywh_position position =
       static_cast<GeneralConf::xywh_position>(m_config.showSelectionGeometry());
     /* QPainter::save and restore is somewhat costly so we try to guess
@@ -1158,7 +1159,8 @@ void CaptureWidget::initContext(bool fullscreen, const CaptureRequest& req)
 
 #if !defined(DISABLE_UPDATE_CHECKER)
 void CaptureWidget::showAppUpdateNotification(const QString& appLatestVersion,
-                                              const QString& appLatestUrl)
+                                              const QString& appLatestUrl,
+                                              const QString& appInstallerUrl)
 {
     if (!ConfigHandler().checkForUpdates()) {
         // option check for updates disabled
@@ -1166,7 +1168,7 @@ void CaptureWidget::showAppUpdateNotification(const QString& appLatestVersion,
     }
     if (nullptr == m_updateNotificationWidget) {
         m_updateNotificationWidget =
-          new UpdateNotificationWidget(this, appLatestVersion, appLatestUrl);
+          new UpdateNotificationWidget(this, appLatestVersion, appLatestUrl, appInstallerUrl);
     }
 #if defined(Q_OS_MACOS)
     int ax = (width() - m_updateNotificationWidget->width()) / 2;
@@ -1637,6 +1639,7 @@ void CaptureWidget::drawObjectSelection()
     auto toolItem = activeToolObject();
     if (toolItem && !toolItem->editMode()) {
         QPainter painter(&m_context.screenshot);
+        painter.setRenderHint(QPainter::Antialiasing);
         toolItem->drawObjectSelection(painter);
         // TODO move this elsewhere
         if (m_context.toolSize != toolItem->size()) {

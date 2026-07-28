@@ -17,6 +17,7 @@ public:
 
 private slots:
     void changeSavePath();
+    void checkForUpdates();
 
 private:
     QLineEdit* m_savePath;

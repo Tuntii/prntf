@@ -23,10 +23,17 @@
 #include <QDesktopServices>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QTimer>
 #include <QUrl>
+#include <QUrl>
+#include "src/utils/filemanifest.h"
+#include <QProcess>
+#include <QFile>
+#include <QDir>
+#include <QCoreApplication>
 #endif
 
 #if defined(USE_KDSINGLEAPPLICATION) &&                                        \
@@ -101,6 +108,14 @@ FlameshotDaemon::FlameshotDaemon()
 
 #if !defined(DISABLE_UPDATE_CHECKER)
     if (ConfigHandler().checkForUpdates()) {
+        // Initialize m_networkCheckUpdates here, as getLatestAvailableVersion no longer does it.
+        if (nullptr == m_networkCheckUpdates) {
+            m_networkCheckUpdates = new QNetworkAccessManager(this);
+            connect(m_networkCheckUpdates,
+                    &QNetworkAccessManager::finished,
+                    this,
+                    &FlameshotDaemon::handleReplyCheckUpdates);
+        }
         getLatestAvailableVersion();
     }
 #endif
@@ -210,7 +225,7 @@ void FlameshotDaemon::showUpdateNotificationIfAvailable(CaptureWidget* widget)
     if (!m_appLatestUrl.isEmpty() &&
         ConfigHandler().ignoreUpdateToVersion().compare(m_appLatestVersion) <
           0) {
-        widget->showAppUpdateNotification(m_appLatestVersion, m_appLatestUrl);
+        widget->showAppUpdateNotification(m_appLatestVersion, m_appLatestUrl, m_appInstallerUrl);
     }
 }
 
@@ -238,11 +253,56 @@ void FlameshotDaemon::getLatestAvailableVersion()
 
 void FlameshotDaemon::checkForUpdates()
 {
+    qDebug() << "checkForUpdates called. m_appLatestUrl:" << m_appLatestUrl;
     if (m_appLatestUrl.isEmpty()) {
+        qDebug() << "m_appLatestUrl is empty. Requesting latest version...";
         m_showCheckAppUpdateStatus = true;
         getLatestAvailableVersion();
     } else {
-        QDesktopServices::openUrl(QUrl(m_appLatestUrl));
+        qDebug() << "m_appLatestUrl is set. Starting auto-updater directly...";
+        startAutoUpdater();
+    }
+}
+
+void FlameshotDaemon::startAutoUpdater()
+{
+    qDebug() << "Starting auto-updater...";
+    
+    // 1. Save file list to temporary JSON
+    QString tempPath = QDir::tempPath() + "/flameshot_update_files.json";
+    QFile file(tempPath);
+    if (file.open(QIODevice::WriteOnly)) {
+        QJsonDocument doc(m_updateFileList);
+        file.write(doc.toJson());
+        file.close();
+    } else {
+        qWarning() << "Failed to save update file list to" << tempPath;
+        return;
+    }
+
+    // 2. Construct path to autoupdater
+    QString appDir = QCoreApplication::applicationDirPath();
+    QString updaterPath = appDir + "/autoupdater.exe";
+    
+    if (!QFile::exists(updaterPath)) {
+        qWarning() << "Auto-updater not found at" << updaterPath;
+        return;
+    }
+
+    // 3. Launch autoupdater
+    QStringList args;
+    args << "--pid" << QString::number(QCoreApplication::applicationPid())
+         << "--files" << tempPath
+         << "--dir" << appDir
+         << "--app" << "prntf.exe";
+
+    qDebug() << "Launching:" << updaterPath << args;
+    
+    if (QProcess::startDetached(updaterPath, args)) {
+        qDebug() << "Auto-updater launched. Exiting...";
+        qApp->quit();
+    } else {
+        qWarning() << "Failed to launch auto-updater";
     }
 }
 #endif
@@ -392,32 +452,73 @@ void FlameshotDaemon::enableTrayIcon(bool enable)
 #if !defined(DISABLE_UPDATE_CHECKER)
 void FlameshotDaemon::handleReplyCheckUpdates(QNetworkReply* reply)
 {
+    qDebug() << "Checking for updates...";
     if (!ConfigHandler().checkForUpdates()) {
+        qDebug() << "Update check disabled in config.";
         return;
     }
     if (reply->error() == QNetworkReply::NoError) {
-        QJsonDocument response = QJsonDocument::fromJson(reply->readAll());
+        QByteArray responseData = reply->readAll();
+        qDebug() << "Update server response:" << responseData;
+        
+        QJsonDocument response = QJsonDocument::fromJson(responseData);
         QJsonObject json = response.object();
-        m_appLatestVersion = json["tag_name"].toString().replace("v", "");
+        
+        m_appLatestVersion = json["version"].toString();
+        qDebug() << "Latest version from server:" << m_appLatestVersion;
+        
+        bool updatesAvailable = json["updates_available"].toBool();
+        m_updateFileList = json["files"].toArray();
+        qDebug() << "Updates available flag:" << updatesAvailable;
+        qDebug() << "File list size:" << m_updateFileList.size();
+        
+        // If updates are available, store the file list
+        if (updatesAvailable && !m_updateFileList.isEmpty()) {
+            QVersionNumber appLatestVersion =
+              QVersionNumber::fromString(m_appLatestVersion);
+            QVersionNumber appCurrentVersion = Flameshot::instance()->getVersion();
+            
+            qDebug() << "Current version:" << appCurrentVersion.toString();
+            qDebug() << "Comparing versions:" << (appLatestVersion > appCurrentVersion ? "Newer version available" : "Current version is up to date");
 
-        QVersionNumber appLatestVersion =
-          QVersionNumber::fromString(m_appLatestVersion);
-        if (Flameshot::instance()->getVersion() < appLatestVersion) {
-            emit newVersionAvailable(appLatestVersion);
-            m_appLatestUrl = json["html_url"].toString();
-            QString newVersion =
-              tr("New version %1 is available").arg(m_appLatestVersion);
-            if (m_showCheckAppUpdateStatus) {
-                sendTrayNotification(newVersion, "Flameshot");
-                QDesktopServices::openUrl(QUrl(m_appLatestUrl));
+            if (appLatestVersion > appCurrentVersion) {
+                m_appLatestUrl = QString("https://cdn.prn.tf"); // Base URL for more info
+                // The actual file URLs are in m_updateFileList
+                
+                // Show "Update Available" in tray menu
+                if (m_trayIcon) {
+                    m_trayIcon->appUpdates()->setVisible(true);
+                    m_trayIcon->appUpdates()->setText(
+                        tr("Update Available (v%1)").arg(m_appLatestVersion));
+                }
+                
+                qDebug() << "m_showCheckAppUpdateStatus:" << m_showCheckAppUpdateStatus;
+                if (m_showCheckAppUpdateStatus) {
+                    AbstractLogger::info() << QObject::tr(
+                      "Update available! Version %1").arg(m_appLatestVersion);
+                    startAutoUpdater();
+                } else {
+                    qDebug() << "Background check found update. Setting m_showCheckAppUpdateStatus = true (was false)";
+                    m_showCheckAppUpdateStatus = true;
+                }
+            } else {
+                if (m_showCheckAppUpdateStatus) {
+                    AbstractLogger::info()
+                      << QObject::tr("You have the latest version");
+                    m_showCheckAppUpdateStatus = false;
+                }
             }
-        } else if (m_showCheckAppUpdateStatus) {
-            sendTrayNotification(tr("You have the latest version"),
-                                 "Flameshot");
+        } else {
+            if (m_showCheckAppUpdateStatus) {
+                AbstractLogger::info()
+                  << QObject::tr("You have the latest version");
+                m_showCheckAppUpdateStatus = false;
+            }
         }
     } else {
         qWarning() << "Failed to get information about the latest version. "
                    << reply->errorString();
+        qWarning() << "URL was:" << reply->url().toString();
         if (m_showCheckAppUpdateStatus) {
             if (FlameshotDaemon::instance()) {
                 FlameshotDaemon::instance()->sendTrayNotification(

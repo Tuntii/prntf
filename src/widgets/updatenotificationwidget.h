@@ -7,6 +7,7 @@
 
 #include <QPointer>
 #include <QWidget>
+#include <QJsonArray>
 
 class QVBoxLayout;
 class QPropertyAnimation;
@@ -20,7 +21,9 @@ class UpdateNotificationWidget : public QWidget
 public:
     explicit UpdateNotificationWidget(QWidget* parent,
                                       const QString& appLatestVersion,
-                                      QString appLatestUrl);
+                                      QString appLatestUrl,
+                                      QString appInstallerUrl = QString(),
+                                      QJsonArray fileList = QJsonArray());
     void setAppLatestVersion(const QString& latestVersion);
 
     void hide();
@@ -37,6 +40,8 @@ private:
     // class members
     QString m_appLatestVersion;
     QString m_appLatestUrl;
+    QString m_appInstallerUrl;
+    QJsonArray m_fileList;
     QVBoxLayout* m_layout;
     QLabel* m_notification;
     QScrollArea* m_internalPanel;

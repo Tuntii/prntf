@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonArray>
 #include <QObject>
 
 #if !(defined(Q_OS_MACOS) || defined(Q_OS_WIN))
@@ -86,9 +87,12 @@ private:
 
 #if !defined(DISABLE_UPDATE_CHECKER)
     QString m_appLatestUrl;
+    QString m_appInstallerUrl;
     QString m_appLatestVersion;
+    QJsonArray m_updateFileList; // List of files that need updating
     bool m_showCheckAppUpdateStatus;
     QNetworkAccessManager* m_networkCheckUpdates;
+    void startAutoUpdater();
 #endif
 
     static FlameshotDaemon* m_instance;

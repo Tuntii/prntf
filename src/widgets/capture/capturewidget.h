@@ -55,7 +55,8 @@ public:
     void setCaptureToolObjects(const CaptureToolObjects& captureToolObjects);
 #if !defined(DISABLE_UPDATE_CHECKER)
     void showAppUpdateNotification(const QString& appLatestVersion,
-                                   const QString& appLatestUrl);
+                                   const QString& appLatestUrl,
+                                   const QString& appInstallerUrl = QString());
 #endif
 
 public slots:

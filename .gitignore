@@ -76,3 +76,13 @@ data/flatpak/.flatpak-builder
 # Miscellaneous
 !docs/dev/Makefile
 .direnv
+php-api/.htaccess
+php-api/.user.ini
+php-api/admin.html
+php-api/admin.php
+php-api/generate.php
+php-api/index.php
+php-api/info.php
+php-api/manifest.json
+php-api/updates.php
+php-api/upload.php

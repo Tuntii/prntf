@@ -190,6 +190,21 @@ void Tunti35Uploader::handleReply(QNetworkReply* reply)
                     return;
                 }
             }
+
+            // Handle UNAUTHORIZED / NOT_AUTHORIZED error: token expired, clear and retry
+            if (errorCode == "UNAUTHORIZED" || errorCode == "NOT_AUTHORIZED") {
+                Tunti35Config::setJwtToken("");
+                if (!m_isRetrying) {
+                    m_isRetrying = true;
+                    setInfoLabelText(tr("Authorization expired. Uploading as anonymous user..."));
+                    QTimer::singleShot(1000, this, &Tunti35Uploader::upload);
+                    return;
+                } else {
+                    setInfoLabelText(tr("Upload failed after authorization cleared. Please try again."));
+                    new QShortcut(Qt::Key_Escape, this, SLOT(close()));
+                    return;
+                }
+            }
             
             // Handle RATE_LIMIT_EXCEEDED error: display user-friendly message without retry
             if (errorCode == "RATE_LIMIT_EXCEEDED") {
@@ -220,6 +235,16 @@ void Tunti35Uploader::handleReply(QNetworkReply* reply)
             new QShortcut(Qt::Key_Escape, this, SLOT(close()));
         }
     } else {
+        // Handle HTTP 401/403 Unauthorized - JWT token likely expired
+        int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if ((httpStatus == 401 || httpStatus == 403) && !m_isRetrying) {
+            m_isRetrying = true;
+            Tunti35Config::setJwtToken("");
+            setInfoLabelText(tr("Authorization expired. Uploading as anonymous user..."));
+            QTimer::singleShot(1000, this, &Tunti35Uploader::upload);
+            return;
+        }
+
         QString errorMsg = reply->errorString();
         setInfoLabelText(tr("Network error: ") + errorMsg + "\n\n" + statusInfo);
         new QShortcut(Qt::Key_Escape, this, SLOT(close()));
