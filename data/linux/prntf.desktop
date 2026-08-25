@@ -1,0 +1,21 @@
+[Desktop Entry]
+Categories=Graphics;RasterGraphics;Utility;
+Comment=Capture and upload screenshots to prn.tf
+Exec=prntf
+GenericName=Screenshot tool
+Icon=prntf
+Keywords=prntf;screenshot;capture;upload;shutter;
+Name=Prntf
+StartupNotify=false
+StartupWMClass=prntf
+Terminal=false
+Type=Application
+Actions=gui;full;
+
+[Desktop Action full]
+Name=Capture entire screen
+Exec=prntf full
+
+[Desktop Action gui]
+Name=Open capture
+Exec=prntf gui
