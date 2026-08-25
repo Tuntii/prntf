@@ -114,6 +114,17 @@ if (USE_KDSINGLEAPPLICATION)
   endif()
 endif()
 
+# QHotkey provides global shortcuts on X11/Linux and macOS
+if(NOT WIN32)
+    set(QHOTKEY_EXAMPLES OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        qhotkey
+        GIT_REPOSITORY https://github.com/Skycoder42/QHotkey.git
+        GIT_TAG 1.5.0
+    )
+    FetchContent_MakeAvailable(qhotkey)
+endif()
+
 # ToDo: Check if this is used anywhere
 option(BUILD_STATIC_LIBS ON)
 

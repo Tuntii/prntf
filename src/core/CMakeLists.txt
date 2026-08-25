@@ -27,6 +27,4 @@ target_sources(cachecx PRIVATE
 endif ()
 endif ()
 
-if (WIN32)
-    target_sources(cachecx PRIVATE globalshortcutfilter.h globalshortcutfilter.cpp)
-endif ()
+target_sources(cachecx PRIVATE globalshortcutfilter.h globalshortcutfilter.cpp)

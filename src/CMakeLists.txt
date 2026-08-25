@@ -7,8 +7,16 @@ find_package(
         Widgets
         Network
         Svg
-        LinguistTools
 )
+
+# Translations need the Qt Linguist tools; make them optional on hosts where
+# the package is not installed (e.g. qt6-tools on Arch-based distros)
+find_package(Qt${QT_VERSION_MAJOR} COMPONENTS LinguistTools QUIET)
+
+# DBus is used for daemon IPC and desktop notifications on Linux
+if(UNIX AND NOT APPLE)
+    find_package(Qt${QT_VERSION_MAJOR} CONFIG REQUIRED DBus)
+endif()
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -22,16 +30,20 @@ if(FLAMESHOT_ICON)
   target_compile_definitions(cachecx PUBLIC FLAMESHOT_ICON="${FLAMESHOT_ICON}")
 endif()
 
-# Windows-specific CLI wrapper
-add_executable(cachecx-cli)
-target_sources(
-    cachecx-cli
-    PRIVATE
-    windows-cli.cpp)
-set_target_properties(cachecx-cli PROPERTIES OUTPUT_NAME "prntf-cli")
 set_target_properties(cachecx PROPERTIES OUTPUT_NAME "prntf")
-target_link_options(cachecx-cli PRIVATE /SUBSYSTEM:CONSOLE)
-set_property(TARGET cachecx PROPERTY WIN32_EXECUTABLE true)
+
+# Windows-specific CLI wrapper: only needed because a GUI executable on
+# Windows has no console. On other platforms the main binary prints directly.
+if(WIN32)
+    add_executable(cachecx-cli)
+    target_sources(
+        cachecx-cli
+        PRIVATE
+        windows-cli.cpp)
+    set_target_properties(cachecx-cli PROPERTIES OUTPUT_NAME "prntf-cli")
+    target_link_options(cachecx-cli PRIVATE /SUBSYSTEM:CONSOLE)
+    set_property(TARGET cachecx PROPERTY WIN32_EXECUTABLE true)
+endif()
 
 if(MSVC)
     OPTION(USE_MP "use multiple" ON)
@@ -97,20 +109,28 @@ set(FLAMESHOT_TS_FILES
       ${CMAKE_SOURCE_DIR}/data/translations/Internationalization_zh_TW.ts
          )
 
-if (GENERATE_TS)
-  qt6_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${FLAMESHOT_TS_FILES})
-else ()
-  qt6_add_translation(QM_FILES ${FLAMESHOT_TS_FILES})
-endif ()
+if(Qt${QT_VERSION_MAJOR}LinguistTools_FOUND)
+  if (GENERATE_TS)
+    qt6_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${FLAMESHOT_TS_FILES})
+  else ()
+    qt6_add_translation(QM_FILES ${FLAMESHOT_TS_FILES})
+  endif ()
+else()
+  message(WARNING "Qt LinguistTools not found - building without translations. Install qt6-tools to enable them.")
+endif()
 
 target_sources(
         cachecx
         PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/graphics.qrc
         ${CMAKE_CURRENT_SOURCE_DIR}/../data/styles.qrc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/flameshot.rc # windows binary icon resource file
         ${QM_FILES}
         main.cpp)
+
+if(WIN32)
+    # windows binary icon resource file
+    target_sources(cachecx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../data/flameshot.rc)
+endif()
 
 target_include_directories(
   cachecx
@@ -167,6 +187,10 @@ target_link_libraries(
         QtColorWidgets
 )
 
+if(UNIX AND NOT APPLE)
+    target_link_libraries(cachecx Qt${QT_VERSION_MAJOR}::DBus)
+endif()
+
 if (USE_KDSINGLEAPPLICATION)
   message(STATUS "KDSingleApplication is used!")
   add_compile_definitions(USE_KDSINGLEAPPLICATION=1)
@@ -179,6 +203,11 @@ if (USE_KDSINGLEAPPLICATION)
           cachecx
           KDAB::kdsingleapplication
   )
+endif()
+
+if(NOT WIN32)
+  # QHotkey provides the global shortcuts on X11/Linux (and macOS)
+  target_link_libraries(cachecx QHotkey::QHotkey)
 endif()
 
 
@@ -271,9 +300,12 @@ install(TARGETS cachecx
         EXPORT cachecx-targets
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-install(TARGETS cachecx-cli
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(WIN32)
+    install(TARGETS cachecx-cli
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
 
+if(WIN32)
 # windeployqt - Windows deployment tool
 # Add CMAKE_PREFIX_PATH to search paths
 foreach(prefix ${CMAKE_PREFIX_PATH})
@@ -325,6 +357,7 @@ if(WINDEPLOYQT_EXE)
 else ()
     message(WARNING "Unable to find executable windeployqt.")
 endif ()
+endif(WIN32)
 
 if(${Qt6Core_VERSION} VERSION_GREATER_EQUAL 6.7)
     target_compile_definitions(cachecx PRIVATE QT_STATE_DIR_SUPPORTED=1)
@@ -334,3 +367,31 @@ endif()
 add_executable(autoupdater WIN32 utils/autoupdater/main.cpp)
 target_link_libraries(autoupdater PRIVATE Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Network)
 install(TARGETS autoupdater DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# ######################################################################################################################
+# Linux integration: desktop entry, icons and D-Bus service
+if(UNIX AND NOT APPLE)
+    install(FILES ${CMAKE_SOURCE_DIR}/data/linux/prntf.desktop
+            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
+
+    foreach(size 48x48 128x128)
+        install(FILES ${CMAKE_SOURCE_DIR}/data/img/hicolor/${size}/apps/org.flameshot.Flameshot.png
+                RENAME prntf.png
+                DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${size}/apps)
+    endforeach()
+    install(FILES ${CMAKE_SOURCE_DIR}/data/img/hicolor/scalable/apps/org.flameshot.Flameshot.svg
+            RENAME prntf.svg
+            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps)
+
+    configure_file(${CMAKE_SOURCE_DIR}/data/linux/org.prntf.Prntf.service.in
+                   ${CMAKE_CURRENT_BINARY_DIR}/org.prntf.Prntf.service @ONLY)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.prntf.Prntf.service
+            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/dbus-1/services)
+
+    # Translations are installed next to the binary in RUN_IN_PLACE mode,
+    # otherwise into the shared locale directory
+    if(QM_FILES AND NOT RUN_IN_PLACE)
+        install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/translations
+                DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/${PROJECT_NAME})
+    endif()
+endif()
