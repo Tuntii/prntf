@@ -16,6 +16,17 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#else
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QRandomGenerator>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QUrl>
 #endif
 
 ScreenGrabber::ScreenGrabber(QObject* parent)
@@ -28,11 +39,162 @@ void ScreenGrabber::generalGrimScreenshot(bool& ok, QPixmap& res)
     ok = false;
 }
 
+#ifndef Q_OS_WIN
+// NOTE: defined at global scope (not in the anonymous namespace below) so
+// that the moc-generated definition of qt_metacall can link against it.
+void PortalScreenshotResponse::handle(uint responseCode,
+                                      const QVariantMap& results)
+{
+    if (responseCode == 0) {
+        uri = results.value(QStringLiteral("uri")).toString();
+    }
+    emit received();
+}
+
+namespace {
+// Detects the uniformly black images handed out by XWayland compositors
+// (e.g. GNOME) when an X11 client tries to read the root window. A uniform
+// near-black grab is treated as "no content"; anything with at least two
+// distinct shades is considered real screen content.
+bool pixmapLooksBlank(const QPixmap& pm)
+{
+    if (pm.isNull()) {
+        return true;
+    }
+    QImage img = pm.toImage()
+                   .convertToFormat(QImage::Format_Grayscale8)
+                   .scaled(32,
+                           32,
+                           Qt::IgnoreAspectRatio,
+                           Qt::SmoothTransformation);
+    if (img.sizeInBytes() == 0) {
+        return true;
+    }
+    const quint8 first = img.constBits()[0];
+    if (first >= 16) {
+        return false;
+    }
+    for (int i = 1; i < img.sizeInBytes(); ++i) {
+        if (img.constBits()[i] != first) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Take a screenshot through the xdg-desktop-portal Screenshot interface.
+// With interactive=false compositors may deny the request silently; with
+// interactive=true they may show their own capture dialog.
+bool requestPortalScreenshot(bool interactive, QPixmap& res)
+{
+    QDBusInterface screenshotIface(
+      QStringLiteral("org.freedesktop.portal.Desktop"),
+      QStringLiteral("/org/freedesktop/portal/desktop"),
+      QStringLiteral("org.freedesktop.portal.Screenshot"),
+      QDBusConnection::sessionBus());
+    if (!screenshotIface.isValid()) {
+        return false;
+    }
+
+    // Handle tokens must be alphanumeric/underscore
+    QString handleToken = QStringLiteral("prntf_%1_%2")
+                            .arg(QCoreApplication::applicationPid())
+                            .arg(QRandomGenerator::global()->generate());
+
+    QVariantMap options;
+    options.insert(QStringLiteral("interactive"), interactive);
+    options.insert(QStringLiteral("handle_token"), handleToken);
+
+    QDBusReply<QDBusObjectPath> request =
+      screenshotIface.call(QStringLiteral("Screenshot"),
+                           QString(),
+                           options);
+    if (!request.isValid() || request.value().path().isEmpty()) {
+        return false;
+    }
+
+    // The portal reports the outcome through a Response signal on the
+    // request handle once the (possibly interactive) dialog closes
+    PortalScreenshotResponse response;
+    QEventLoop loop;
+    QObject::connect(&response,
+                     &PortalScreenshotResponse::received,
+                     &loop,
+                     &QEventLoop::quit);
+    QTimer::singleShot(interactive ? 120000 : 30000,
+                       &loop,
+                       &QEventLoop::quit);
+
+    if (!QDBusConnection::sessionBus().connect(
+          QStringLiteral("org.freedesktop.portal.Desktop"),
+          request.value().path(),
+          QStringLiteral("org.freedesktop.portal.Request"),
+          QStringLiteral("Response"),
+          &response,
+          SLOT(handle(uint, QVariantMap)))) {
+        return false;
+    }
+
+    loop.exec();
+
+    if (response.uri.isEmpty()) {
+        return false;
+    }
+
+    res = QPixmap(QUrl(response.uri).toLocalFile());
+    return !res.isNull();
+}
+
+// gnome-screenshot is allowlisted by GNOME Shell and captures silently;
+// use it when it is available.
+bool tryGnomeScreenshotBinary(QPixmap& res)
+{
+    const QString program =
+      QStandardPaths::findExecutable(QStringLiteral("gnome-screenshot"));
+    if (program.isEmpty()) {
+        return false;
+    }
+
+    const QString tmpPath = QDir::tempPath() +
+      QStringLiteral("/prntf-gs-%1.png").arg(QCoreApplication::applicationPid());
+
+    QProcess proc;
+    proc.start(program, { QStringLiteral("-f"), tmpPath });
+    if (!proc.waitForFinished(10000) ||
+        proc.exitStatus() != QProcess::NormalExit ||
+        proc.exitCode() != 0) {
+        QFile::remove(tmpPath);
+        return false;
+    }
+
+    res = QPixmap(tmpPath);
+    QFile::remove(tmpPath);
+    return !res.isNull();
+}
+
+// Ordered attempts to obtain real screen content where a plain
+// QScreen::grabWindow is known to be unreliable.
+bool captureFallbackChain(QPixmap& shot)
+{
+    if (requestPortalScreenshot(false, shot) && !pixmapLooksBlank(shot)) {
+        return true;
+    }
+    if (tryGnomeScreenshotBinary(shot)) {
+        return true;
+    }
+    if (requestPortalScreenshot(true, shot) && !pixmapLooksBlank(shot)) {
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
 void ScreenGrabber::freeDesktopPortal(bool& ok, QPixmap& res)
 {
-    // Not used on Windows
-    ok = false;
+    ok = requestPortalScreenshot(false, res);
 }
+#endif
 
 QPixmap ScreenGrabber::grabEntireDesktop(bool& ok)
 {
@@ -68,6 +230,18 @@ QPixmap ScreenGrabber::grabEntireDesktop(bool& ok)
     return result;
 #else
     // Non-Windows: Use Qt's screen grabbing
+    // In a native Wayland session QScreen::grabWindow cannot read the
+    // screen at all, so go through the capture fallbacks first
+#ifndef Q_OS_WIN
+    if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        QPixmap fallbackShot;
+        if (captureFallbackChain(fallbackShot)) {
+            ok = true;
+            return fallbackShot;
+        }
+    }
+#endif
+
     QList<QScreen*> screens = QGuiApplication::screens();
     if (screens.isEmpty()) {
         ok = false;
@@ -90,6 +264,14 @@ QPixmap ScreenGrabber::grabEntireDesktop(bool& ok)
     
     if (screenPixmaps.isEmpty()) {
         ok = false;
+#ifndef Q_OS_WIN
+        AbstractLogger::error()
+          << QStringLiteral(
+               "Screen capture is not available: the compositor does not "
+               "allow reading the screen and no fallback succeeded. "
+               "Installing 'gnome-screenshot' enables silent captures on "
+               "GNOME Wayland.");
+#endif
         return QPixmap();
     }
     
@@ -120,7 +302,29 @@ QPixmap ScreenGrabber::grabEntireDesktop(bool& ok)
     }
     
     painter.end();
-    
+
+#ifndef Q_OS_WIN
+    // XWayland compositors such as GNOME hand out a uniformly black root
+    // window; detect that and fall back to portal-based capture
+    if (!pixmapLooksBlank(result)) {
+        return result;
+    }
+
+    QPixmap fallbackShot;
+    if (captureFallbackChain(fallbackShot)) {
+        ok = true;
+        return fallbackShot;
+    }
+
+    AbstractLogger::error()
+      << QStringLiteral(
+           "The captured image was empty: the compositor does not allow "
+           "reading the screen and no capture fallback succeeded. "
+           "Installing 'gnome-screenshot' enables silent captures on "
+           "GNOME Wayland.");
+    ok = false;
+#endif
+
     return result;
 #endif
 }
