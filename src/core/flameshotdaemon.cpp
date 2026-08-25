@@ -9,7 +9,9 @@
 #include "src/widgets/capture/capturewidget.h"
 #include "src/widgets/trayicon.h"
 #include <QApplication>
+#include <QBuffer>
 #include <QClipboard>
+#include <QDataStream>
 #include <QIODevice>
 #include <QPixmap>
 #include <QRect>
@@ -558,8 +560,7 @@ void FlameshotDaemon::call(const QDBusMessage& m)
 }
 #endif
 
-#if defined(USE_KDSINGLEAPPLICATION) &&                                        \
-  (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
+#if defined(USE_KDSINGLEAPPLICATION)
 void FlameshotDaemon::messageReceivedFromSecondaryInstance(
   const QByteArray& message)
 {

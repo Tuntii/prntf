@@ -117,16 +117,23 @@ int main(int argc, char *argv[]) {
     qint64 pid = pidStr.toLongLong();
 
     // 1. Wait for PID to exit
+#if defined(Q_OS_WIN)
     while (true) {
         QProcess check;
         check.start("tasklist", QStringList() << "/FI" << QString("PID eq %1").arg(pid));
         check.waitForFinished();
         QString output = check.readAllStandardOutput();
         if (!output.contains(pidStr)) {
-            break; 
+            break;
         }
         QThread::sleep(1);
     }
+#else
+    // On Linux a process is gone once /proc/<pid> no longer exists
+    while (QFile::exists(QStringLiteral("/proc/%1").arg(pid))) {
+        QThread::sleep(1);
+    }
+#endif
 
     // 2. Read file list from JSON
     QFile jsonFile(filesJsonPath);

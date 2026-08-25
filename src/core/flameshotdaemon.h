@@ -38,8 +38,7 @@ public:
       const QString& title = QStringLiteral("Flameshot Info"),
       const int timeout = 5000);
 
-#if defined(USE_KDSINGLEAPPLICATION) &&                                        \
-  (defined(Q_OS_MACOS) || defined(Q_OS_WIN))
+#if defined(USE_KDSINGLEAPPLICATION)
 public slots:
     void messageReceivedFromSecondaryInstance(const QByteArray& message);
 #endif

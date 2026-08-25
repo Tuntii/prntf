@@ -105,13 +105,19 @@ void UpdateNotificationWidget::updateButton()
             file.write(doc.toJson());
             file.close();
             
-            // Launch autoupdater.exe with file list
+            // Launch autoupdater with file list
+#ifdef Q_OS_WIN
             QString program = QCoreApplication::applicationDirPath() + "/autoupdater.exe";
+            QString appName = QStringLiteral("prntf.exe");
+#else
+            QString program = QCoreApplication::applicationDirPath() + "/autoupdater";
+            QString appName = QStringLiteral("prntf");
+#endif
             QStringList arguments;
             arguments << "--pid" << QString::number(QCoreApplication::applicationPid());
             arguments << "--files" << filesJsonPath;
             arguments << "--dir" << QCoreApplication::applicationDirPath();
-            arguments << "--app" << "prntf.exe";
+            arguments << "--app" << appName;
 
             if (QProcess::startDetached(program, arguments)) {
                 qApp->quit();

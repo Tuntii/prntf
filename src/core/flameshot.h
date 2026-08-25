@@ -18,7 +18,7 @@ class UploadHistory;
 #if (defined(Q_OS_MAC) || defined(Q_OS_MACOS))
 class QHotkey;
 #endif
-#if defined(Q_OS_WIN)
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
 class GlobalShortcutFilter;
 #endif
 
@@ -97,7 +97,7 @@ private:
     QHotkey* m_HotkeyScreenshotCapture;
     QHotkey* m_HotkeyScreenshotHistory;
 #endif
-#if defined(Q_OS_WIN)
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
     GlobalShortcutFilter* m_globalShortcutFilter;
 #endif
 };

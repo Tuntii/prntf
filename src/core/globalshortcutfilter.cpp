@@ -4,9 +4,12 @@
 #include "globalshortcutfilter.h"
 #include "src/core/flameshot.h"
 #include "src/utils/confighandler.h"
-#include <qt_windows.h>
 #include <QKeySequence>
 #include <QTimer>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <tlhelp32.h>
 #include <tlhelp32.h>
 
 GlobalShortcutFilter* GlobalShortcutFilter::s_instance = nullptr;
@@ -218,7 +221,7 @@ bool GlobalShortcutFilter::nativeEventFilter(const QByteArray& eventType,
     MSG* msg = static_cast<MSG*>(message);
     if (msg->message == WM_HOTKEY) {
         int hotkeyId = msg->wParam;
-        
+
         // Check if this is one of our registered screenshot hotkeys
         if (m_registeredHotkeys.contains(hotkeyId)) {
             emit printPressed();
@@ -227,3 +230,62 @@ bool GlobalShortcutFilter::nativeEventFilter(const QByteArray& eventType,
     }
     return false;
 }
+
+#else // Q_OS_WIN
+
+#include <QHotkey>
+
+GlobalShortcutFilter::GlobalShortcutFilter(QObject* parent)
+  : QObject(parent)
+{
+    registerScreenshotShortcuts();
+}
+
+GlobalShortcutFilter::~GlobalShortcutFilter()
+{
+    unregisterAllShortcuts();
+}
+
+void GlobalShortcutFilter::reloadShortcuts()
+{
+    unregisterAllShortcuts();
+    registerScreenshotShortcuts();
+}
+
+void GlobalShortcutFilter::registerScreenshotShortcuts()
+{
+    // Get configured shortcuts (comma-separated), same convention as Windows
+    QString shortcutsStr = ConfigHandler().shortcut("TAKE_SCREENSHOT");
+    if (shortcutsStr.isEmpty()) {
+        shortcutsStr = QStringLiteral("Print");
+    }
+
+    for (const QString& shortcut : shortcutsStr.split(",", Qt::SkipEmptyParts)) {
+        QKeySequence keySeq(shortcut.trimmed());
+        if (keySeq.isEmpty()) {
+            continue;
+        }
+
+        auto* hotkey = new QHotkey(keySeq, true, this);
+        if (!hotkey->isRegistered()) {
+            delete hotkey;
+            continue;
+        }
+
+        connect(hotkey, &QHotkey::activated, this, [this]() {
+            emit printPressed();
+        });
+        m_hotkeys.append(hotkey);
+    }
+}
+
+void GlobalShortcutFilter::unregisterAllShortcuts()
+{
+    for (QHotkey* hotkey : m_hotkeys) {
+        hotkey->setRegistered(false);
+        delete hotkey;
+    }
+    m_hotkeys.clear();
+}
+
+#endif // Q_OS_WIN

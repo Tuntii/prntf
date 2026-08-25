@@ -6,7 +6,7 @@
 #if defined(Q_OS_MACOS)
 #include "qhotkey.h"
 #endif
-#if defined(Q_OS_WIN)
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
 #include "src/core/globalshortcutfilter.h"
 #endif
 
@@ -50,7 +50,7 @@ Flameshot::Flameshot()
   , m_HotkeyScreenshotCapture(nullptr)
   , m_HotkeyScreenshotHistory(nullptr)
 #endif
-#if defined(Q_OS_WIN)
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
   , m_globalShortcutFilter(nullptr)
 #endif
 {
@@ -81,14 +81,25 @@ Flameshot::Flameshot()
 #endif
 #endif
 
-#if defined(Q_OS_WIN)
-    // Set up global shortcuts for Windows
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+    // Set up global shortcuts (Win32 hooks on Windows, QHotkey/X11 on Linux)
     m_globalShortcutFilter = new GlobalShortcutFilter(this);
+#ifdef Q_OS_WIN
     qApp->installNativeEventFilter(m_globalShortcutFilter);
+#endif
     QObject::connect(m_globalShortcutFilter,
                      &GlobalShortcutFilter::printPressed,
                      this,
                      [this]() { gui(); });
+#if defined(Q_OS_LINUX)
+    // Re-register hotkeys when the configuration file changes
+    QObject::connect(ConfigHandler::getInstance(),
+                     &ConfigHandler::fileChanged,
+                     m_globalShortcutFilter,
+                     [filter = m_globalShortcutFilter]() {
+                         filter->reloadShortcuts();
+                     });
+#endif
 #endif
 }
 

@@ -162,6 +162,21 @@ int main(int argc, char* argv[])
 
     QTranslator translator, qtTranslator;
 
+#ifdef Q_OS_LINUX
+    // A native Wayland session cannot read the screen (QScreen::grabWindow
+    // is unsupported) and compositors such as GNOME deny silent
+    // xdg-desktop-portal screenshot requests. Running through XWayland by
+    // default makes screen capture and global shortcuts work. An explicitly
+    // set single platform is respected; fallback lists like "wayland;xcb"
+    // are overridden because they would resolve to the broken native mode.
+    QByteArray qpaPlatform = qgetenv("QT_QPA_PLATFORM");
+    bool platformExplicit = !qpaPlatform.isEmpty() &&
+                            !qpaPlatform.contains(';');
+    if (!platformExplicit && qEnvironmentVariableIsSet("WAYLAND_DISPLAY")) {
+        qputenv("QT_QPA_PLATFORM", "xcb");
+    }
+#endif
+
     // Required for saving button list QList<CaptureTool::Type>
     qRegisterMetaType<QList<int>>();
 

@@ -20,6 +20,7 @@
 
 // HELPER FUNCTIONS
 
+#if defined(Q_OS_WIN)
 bool verifyLaunchFile()
 {
     QSettings bootUpSettings(
@@ -30,6 +31,20 @@ bool verifyLaunchFile()
       QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
     return res;
 }
+#else
+QString autostartDesktopFilePath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) +
+           QStringLiteral("/autostart/prntf.desktop");
+}
+
+bool verifyLaunchFile()
+{
+    QSettings desktopEntry(autostartDesktopFilePath(), QSettings::IniFormat);
+    return desktopEntry.value("Desktop Entry/Exec").toString() ==
+           QCoreApplication::applicationFilePath();
+}
+#endif
 
 // VALUE HANDLING
 
@@ -67,6 +82,7 @@ static QMap<class QString, QSharedPointer<ValueHandler>>
     OPTION("showDesktopNotification"     ,Bool               ( true          )),
     OPTION("showAbortNotification"       ,Bool               ( true          )),
     OPTION("disabledTrayIcon"            ,Bool               ( false         )),
+    OPTION("autoCloseIdleDaemon"         ,Bool               ( false         )),
     OPTION("useGrimAdapter"              ,Bool               ( false         )),
     OPTION("disabledGrimWarning"         ,Bool               ( false         )),
     OPTION("historyConfirmationToDelete" ,Bool               ( true          )),
@@ -243,6 +259,7 @@ void ConfigHandler::setStartupLaunch(const bool start)
         return;
     }
     setValue(QStringLiteral("startupLaunch"), start);
+#if defined(Q_OS_WIN)
     QSettings bootUpSettings(
       "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
       QSettings::NativeFormat);
@@ -269,6 +286,30 @@ void ConfigHandler::setStartupLaunch(const bool start)
         bootUpPath.remove("");
         bootUpPath.endGroup();
     }
+#else
+    // Linux: write/remove an XDG autostart desktop entry
+    QDir autostartDir(QStandardPaths::writableLocation(
+                        QStandardPaths::ConfigLocation) +
+                      QStringLiteral("/autostart"));
+    QString filePath = autostartDir.filePath(QStringLiteral("prntf.desktop"));
+    if (start) {
+        autostartDir.mkpath(QStringLiteral("."));
+        QFile file(filePath);
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            QTextStream stream(&file);
+            stream << "[Desktop Entry]\n"
+                   << "Name=Prntf\n"
+                   << "Exec=" << QCoreApplication::applicationFilePath() << "\n"
+                   << "Terminal=false\n"
+                   << "Type=Application\n"
+                   << "Icon=prntf\n"
+                   << "X-GNOME-Autostart-enabled=true\n";
+            file.close();
+        }
+    } else {
+        QFile::remove(filePath);
+    }
+#endif
 }
 
 void ConfigHandler::setAllTheButtons()
