@@ -86,3 +86,9 @@ php-api/info.php
 php-api/manifest.json
 php-api/updates.php
 php-api/upload.php
+
+# AppImage build artifacts
+*.AppImage
+AppDir/
+build-*/
+squashfs-root/
