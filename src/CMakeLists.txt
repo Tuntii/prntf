@@ -382,6 +382,10 @@ if(UNIX AND NOT APPLE)
     install(FILES ${CMAKE_SOURCE_DIR}/data/img/hicolor/scalable/apps/org.flameshot.Flameshot.svg
             RENAME prntf.svg
             DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps)
+    # Monochrome tray/indicator icon for the system theme
+    install(FILES ${CMAKE_SOURCE_DIR}/data/img/app/flameshot.monochrome.svg
+            RENAME prntf-tray.svg
+            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/status)
 
     configure_file(${CMAKE_SOURCE_DIR}/data/linux/org.prntf.Prntf.service.in
                    ${CMAKE_CURRENT_BINARY_DIR}/org.prntf.Prntf.service @ONLY)

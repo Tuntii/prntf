@@ -420,6 +420,16 @@ void FlameshotDaemon::initTrayIcon()
 #if defined(Q_OS_LINUX) || defined(Q_OS_UNIX)
     if (!ConfigHandler().disabledTrayIcon()) {
         enableTrayIcon(true);
+        // GNOME ships no legacy tray nor StatusNotifierWatcher by default;
+        // point users at the AppIndicator extension when nothing picks the
+        // icon up.
+        if (!QSystemTrayIcon::isSystemTrayAvailable()) {
+            AbstractLogger::warning()
+              << QStringLiteral(
+                   "No system tray found. On GNOME install an AppIndicator "
+                   "extension (e.g. gnome-shell-extension-appindicator) to "
+                   "display the Prntf tray icon.");
+        }
     }
 #elif defined(Q_OS_WIN)
     enableTrayIcon(true);

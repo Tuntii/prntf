@@ -34,8 +34,20 @@ TrayIcon::TrayIcon(QObject* parent)
 #else
     setContextMenu(m_menu);
 #endif
+#if defined(Q_OS_WIN)
     QIcon icon =
       QIcon::fromTheme("flameshot-tray", QIcon(GlobalValues::trayIconPath()));
+#else
+    // Prefer the installed prntf-tray theme icon (monochrome variant fits
+    // indicator areas such as the GNOME top bar); fall back to the bundled
+    // resource icon when no icon theme provides it.
+    QIcon icon;
+    if (QIcon::hasThemeIcon(QStringLiteral("prntf-tray"))) {
+        icon = QIcon::fromTheme(QStringLiteral("prntf-tray"));
+    } else {
+        icon = QIcon(GlobalValues::trayIconPath());
+    }
+#endif
 
 #if defined(Q_OS_MACOS)
     if (currentMacOsVersion >= QOperatingSystemVersion::MacOSBigSur) {
