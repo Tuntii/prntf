@@ -374,6 +374,9 @@ if(UNIX AND NOT APPLE)
     install(FILES ${CMAKE_SOURCE_DIR}/data/linux/prntf.desktop
             DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
 
+    install(FILES ${CMAKE_SOURCE_DIR}/data/linux/tf.prn.Prntf.metainfo.xml
+            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/metainfo)
+
     foreach(size 48x48 128x128)
         install(FILES ${CMAKE_SOURCE_DIR}/data/img/hicolor/${size}/apps/org.flameshot.Flameshot.png
                 RENAME prntf.png

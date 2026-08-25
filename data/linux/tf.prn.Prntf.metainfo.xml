@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>tf.prn.Prntf</id>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Prntf</name>
+  <summary>Capture, edit and upload screenshots to prn.tf</summary>
+  <description>
+    <p>
+      Prntf is a screenshot client for prn.tf based on Flameshot. Capture a
+      region or the entire desktop, annotate it with drawing tools and upload
+      it straight to your prn.tf account with a shareable link copied to the
+      clipboard.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Region, window-free fullscreen and per-monitor capture modes</li>
+      <li>Annotation tools: pencil, lines, arrows, shapes, text, blur and pixelate</li>
+      <li>Built-in prn.tf login and upload history</li>
+      <li>System tray icon with quick actions</li>
+      <li>X11, XWayland and Wayland (xdg-desktop-portal) support</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">tf.prn.Prntf.desktop</launchable>
+  <url type="homepage">https://prn.tf</url>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>prntf</binary>
+  </provides>
+  <releases>
+    <release version="13.5.1" date="2026-08-25">
+      <description>
+        <p>First Linux release: native build with XDG autostart, system tray
+        integration, global shortcuts via QHotkey and portal-based screen
+        capture for Wayland sessions.</p>
+      </description>
+    </release>
+  </releases>
+</component>

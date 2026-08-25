@@ -114,15 +114,24 @@ if (USE_KDSINGLEAPPLICATION)
   endif()
 endif()
 
-# QHotkey provides global shortcuts on X11/Linux and macOS
+# QHotkey provides global shortcuts on X11/Linux and macOS.
+# Prefer a copy vendored into external/ (flatpak builder provides one);
+# fall back to fetching from upstream otherwise.
 if(NOT WIN32)
-    set(QHOTKEY_EXAMPLES OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(
-        qhotkey
-        GIT_REPOSITORY https://github.com/Skycoder42/QHotkey.git
-        GIT_TAG 1.5.0
-    )
-    FetchContent_MakeAvailable(qhotkey)
+    if(NOT TARGET QHotkey::QHotkey)
+        if(EXISTS "${CMAKE_SOURCE_DIR}/external/QHotkey/CMakeLists.txt")
+            set(QHOTKEY_EXAMPLES OFF CACHE BOOL "" FORCE)
+            add_subdirectory("${CMAKE_SOURCE_DIR}/external/QHotkey" EXCLUDE_FROM_ALL)
+        else()
+            set(QHOTKEY_EXAMPLES OFF CACHE BOOL "" FORCE)
+            FetchContent_Declare(
+                qhotkey
+                GIT_REPOSITORY https://github.com/Skycoder42/QHotkey.git
+                GIT_TAG 1.5.0
+            )
+            FetchContent_MakeAvailable(qhotkey)
+        endif()
+    endif()
 endif()
 
 # ToDo: Check if this is used anywhere
